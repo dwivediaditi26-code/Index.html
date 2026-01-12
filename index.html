@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediDocs Pro</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+* { font-family: 'Inter', sans-serif; }
+
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { page-break-after: always; }
+  .no-print { display: none !important; }
+}
+</style>
+</head>
+
+<body class="bg-gray-100">
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="min-h-screen flex items-center justify-center">
+  <div class="bg-white p-8 rounded-xl shadow-md w-full max-w-md">
+    <h2 class="text-2xl font-bold mb-6 text-center">Doctor Login</h2>
+
+    <input id="docName" placeholder="Doctor Name" class="border p-2 rounded w-full mb-3">
+    <select id="docRole" class="border p-2 rounded w-full mb-4">
+      <option value="Intern">Intern</option>
+      <option value="Resident">Resident</option>
+      <option value="Consultant">Consultant</option>
+    </select>
+
+    <button onclick="login()" class="bg-indigo-600 text-white w-full py-2 rounded-lg">
+      Login
+    </button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+<header class="bg-indigo-600 text-white px-6 py-4 flex justify-between items-center no-print">
+  <div>
+    <h1 class="font-bold text-xl">MediDocs Pro</h1>
+    <p class="text-sm" id="doctorInfo"></p>
+  </div>
+  <button onclick="printAll()" class="bg-white text-indigo-600 px-4 py-2 rounded-lg font-semibold">
+    🗂 Print Complete Patient File
+  </button>
+</header>
+
+<div class="max-w-7xl mx-auto p-6 grid grid-cols-4 gap-6">
+
+<!-- PATIENT LIST -->
+<aside class="bg-white p-4 rounded-xl shadow-md no-print">
+  <h3 class="font-bold mb-3">Patients</h3>
+  <div id="patientList" class="space-y-2 mb-4"></div>
+
+  <button onclick="showAddPatient=true;render()" class="bg-green-600 text-white w-full py-2 rounded-lg">
+    + Add Patient
+  </button>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="col-span-3 space-y-6">
+
+<!-- ADD PATIENT -->
+<div id="addPatientBox" class="bg-white p-6 rounded-xl shadow-md hidden no-print">
+  <h2 class="font-bold text-lg mb-4">New Patient</h2>
+
+  <div class="grid grid-cols-2 gap-3">
+    <input id="p_name" placeholder="Name" class="border p-2 rounded">
+    <input id="p_age" placeholder="Age / Sex" class="border p-2 rounded">
+    <input id="p_uhid" placeholder="UHID" class="border p-2 rounded">
+    <input id="p_ward" placeholder="Ward / Bed" class="border p-2 rounded">
+  </div>
+
+  <textarea id="p_dx" placeholder="Diagnosis" class="border p-2 rounded w-full mt-3"></textarea>
+
+  <button onclick="addPatient()" class="mt-3 bg-indigo-600 text-white px-6 py-2 rounded-lg">
+    Save Patient
+  </button>
+</div>
+
+<!-- PRINTABLE SECTIONS -->
+<section class="print-area bg-white p-6 rounded-xl shadow-md">
+<h2 class="text-xl font-bold text-center">DAILY PROGRESS NOTE</h2>
+<p class="text-sm text-center mb-4">
+<b>Name:</b> <span data-p="name"></span> |
+<b>Age/Sex:</b> <span data-p="age"></span> |
+<b>UHID:</b> <span data-p="uhid"></span> |
+<b>Ward:</b> <span data-p="ward"></span>
+</p>
+
+<textarea class="border w-full p-2 mb-2" placeholder="Subjective"></textarea>
+<textarea class="border w-full p-2 mb-2" placeholder="Objective"></textarea>
+<textarea class="border w-full p-2 mb-2" placeholder="Assessment"></textarea>
+<textarea class="border w-full p-2" placeholder="Plan"></textarea>
+
+<p class="mt-4">Doctor: <span id="docSign"></span></p>
+</section>
+
+<section class="print-area bg-white p-6 rounded-xl shadow-md">
+<h2 class="text-xl font-bold text-center">VITAL CHART</h2>
+<table class="w-full border text-sm">
+<tr class="bg-gray-200">
+<th>Time</th><th>BP</th><th>HR</th><th>RR</th><th>SpO₂</th>
+</tr>
+<tr>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+</tr>
+</table>
+</section>
+
+<section class="print-area bg-white p-6 rounded-xl shadow-md">
+<h2 class="text-xl font-bold text-center">MEDICATION CHART</h2>
+<table class="w-full border text-sm">
+<tr class="bg-gray-200">
+<th>Drug</th><th>Dose</th><th>Route</th><th>Freq</th>
+</tr>
+<tr>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+<td><input class="w-full border"></td>
+</tr>
+</table>
+</section>
+
+</main>
+</div>
+</div>
+
+<script>
+let doctor = JSON.parse(localStorage.getItem("doctor"));
+let patients = JSON.parse(localStorage.getItem("patients")) || [];
+let activePatient = JSON.parse(localStorage.getItem("activePatient"));
+let showAddPatient = false;
+
+/* LOGIN */
+function login() {
+  doctor = { name: docName.value, role: docRole.value };
+  localStorage.setItem("doctor", JSON.stringify(doctor));
+  init();
+}
+
+/* INIT */
+function init() {
+  loginScreen.classList.add("hidden");
+  app.classList.remove("hidden");
+  doctorInfo.innerText = `${doctor.name} (${doctor.role})`;
+  docSign.innerText = `${doctor.name} – ${doctor.role}`;
+  render();
+}
+
+/* PATIENTS */
+function addPatient() {
+  const p = {
+    id: Date.now(),
+    name: p_name.value,
+    age: p_age.value,
+    uhid: p_uhid.value,
+    ward: p_ward.value,
+    dx: p_dx.value
+  };
+  patients.push(p);
+  activePatient = p;
+  save();
+}
+
+function setActive(id) {
+  activePatient = patients.find(p => p.id === id);
+  save();
+}
+
+function removePatient(id) {
+  patients = patients.filter(p => p.id !== id);
+  if (activePatient?.id === id) activePatient = null;
+  save();
+}
+
+/* SAVE & RENDER */
+function save() {
+  localStorage.setItem("patients", JSON.stringify(patients));
+  localStorage.setItem("activePatient", JSON.stringify(activePatient));
+  render();
+}
+
+function render() {
+  addPatientBox.classList.toggle("hidden", !showAddPatient);
+
+  patientList.innerHTML = patients.map(p => `
+    <div class="p-2 border rounded cursor-pointer ${activePatient?.id===p.id?'bg-indigo-100':''}"
+      onclick="setActive(${p.id})">
+      <b>${p.name}</b><br>
+      <span class="text-xs">${p.ward}</span>
+      ${doctor.role!=="Intern" ? `<button onclick="event.stopPropagation();removePatient(${p.id})"
+      class="text-red-500 text-xs ml-2">✖</button>` : ""}
+    </div>
+  `).join("");
+
+  if(activePatient){
+    document.querySelectorAll("[data-p]").forEach(el=>{
+      el.innerText = activePatient[el.dataset.p];
+    });
+  }
+}
+
+function printAll(){ window.print(); }
+
+doctor ? init() : null;
+</script>
+
+</body>
+  </html>
